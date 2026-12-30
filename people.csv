@@ -1,4 +1,2 @@
 id,name,company,email,phone,office,website,linkedin,extra_label,extra_link
-priya,Priya Sharma,ABC Studio,priya@example.com,+919876543210,"2nd Floor, Example Tower, Delhi",example.com,linkedin.com/in/example,Instagram,instagram.com/example
-rahul,Rahul Verma,XYZ Foods,rahul@example.com,+919812345678,,example.org,,,
-Rhea,Rhea Biswas,Co-Founder,Tabby Tales, rheabiswas201@gmail.com,+917011644200,https://www.linkedin.com/in/rhea-biswas-128515336/
+rhea,Rhea Biswas,"Co-Founder, Tabby Tales",rheabiswas201@gmail.com,+917011644200,,,https://www.linkedin.com/in/rhea-biswas-128515336/,,,me.jpg

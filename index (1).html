@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Contact card</title>
+<style>
+:root{color-scheme:light dark;--bg:#e9eef6;--card:#fff;--ink:#17233d;--soft:#56627a;--line:#d5dcea;--btn:#2443a8;--on:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1626;--card:#192338;--ink:#eef2fb;--soft:#aab5cc;--line:#2d3a57;--btn:#9db2ff;--on:#0f1626}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif;display:flex;justify-content:center;padding:24px 16px}
+main{width:100%;max-width:400px;background:var(--card);border-radius:12px;padding:32px 24px;border-top:8px solid var(--btn)}
+#photo{width:112px;height:112px;border-radius:50%;object-fit:cover;margin-bottom:16px}
+#photo[hidden]{display:none}
+h1{margin:0;font-size:2rem;line-height:1.15}
+#company{margin:6px 0 24px;color:var(--soft)}
+button{width:100%;padding:16px;border:0;border-radius:8px;background:var(--btn);color:var(--on);font:600 1.05rem system-ui;cursor:pointer}
+ul{list-style:none;padding:0;margin:24px 0 0}
+li{padding:14px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+li span{display:block;font-size:.85rem;color:var(--soft)}
+a{color:inherit}
+</style>
+</head>
+<body>
+<main>
+  <img id="photo" alt="" hidden>
+  <h1 id="name">Loading…</h1>
+  <p id="company"></p>
+  <button id="save" hidden>Save contact</button>
+  <ul id="list"></ul>
+</main>
+<script>
+// Reads CSV text, including values with commas inside "quotes"
+function parseCSV(t){
+  const rows=[[""]];let q=false;
+  for(let i=0;i<t.length;i++){
+    const c=t[i],r=rows[rows.length-1];
+    if(q){ if(c=='"'&&t[i+1]=='"'){r[r.length-1]+='"';i++} else if(c=='"')q=false; else r[r.length-1]+=c }
+    else if(c=='"')q=true;
+    else if(c==',')r.push("");
+    else if(c=='\n')rows.push([""]);
+    else if(c!='\r')r[r.length-1]+=c;
+  }
+  const head=rows.shift().map(h=>h.trim().replace(/^\uFEFF/,""));
+  return rows.map(r=>Object.fromEntries(head.map((h,i)=>[h,(r[i]||"").trim()])));
+}
+const url=u=>!u?"":/^https?:\/\//i.test(u)?u:"https://"+u;
+const esc=s=>s.replace(/([\\;,])/g,"\\$1").replace(/\n/g,"\\n");
+const $=id=>document.getElementById(id);
+
+function addRow(label,text,href){
+  if(!text)return;
+  const li=document.createElement("li"),s=document.createElement("span"),el=document.createElement(href?"a":"div");
+  s.textContent=label;el.textContent=text;if(href)el.href=href;
+  li.append(s,el);$("list").append(li);
+}
+let photoData="";
+// Shows the photo and keeps a small copy for the saved contact
+function loadPhoto(p){
+  if(!p.photo)return;
+  const img=$("photo");
+  img.onload=()=>{
+    img.hidden=false;
+    const size=Math.min(img.naturalWidth,img.naturalHeight),c=document.createElement("canvas");
+    c.width=c.height=320;
+    c.getContext("2d").drawImage(img,(img.naturalWidth-size)/2,(img.naturalHeight-size)/2,size,size,0,0,320,320);
+    photoData=c.toDataURL("image/jpeg",0.8).split(",")[1];
+  };
+  img.alt=p.name;img.src=encodeURIComponent(p.photo);
+}
+function saveContact(p){
+  const parts=p.name.split(" "),first=parts.shift();
+  const v=["BEGIN:VCARD","VERSION:3.0",`N:${esc(parts.join(" "))};${esc(first)};;;`,`FN:${esc(p.name)}`];
+  if(p.company)v.push("ORG:"+esc(p.company));
+  if(p.phone)v.push("TEL;TYPE=CELL:"+p.phone);
+  if(p.email)v.push("EMAIL:"+p.email);
+  if(p.office)v.push("ADR;TYPE=WORK:;;"+esc(p.office)+";;;;");
+  [["Website",p.website],["LinkedIn",p.linkedin],[p.extra_label||"Link",p.extra_link]]
+    .filter(x=>x[1]).forEach((x,i)=>v.push(`item${i+1}.URL:${url(x[1])}`,`item${i+1}.X-ABLabel:${esc(x[0])}`));
+  if(photoData)v.push("PHOTO;ENCODING=b;TYPE=JPEG:"+photoData);
+  v.push("END:VCARD");
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([v.join("\r\n")],{type:"text/vcard;charset=utf-8"}));
+  a.download=p.id+".vcf";document.body.append(a);a.click();a.remove();
+}
+fetch("people.csv",{cache:"no-store"}).then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{
+  const id=(new URLSearchParams(location.search).get("p")||"").toLowerCase();
+  const p=parseCSV(t).find(x=>x.id&&x.id.toLowerCase()===id);
+  if(!p){$("name").textContent="Card not found";$("company").textContent="Check the link on this card.";return}
+  document.title=p.name;$("name").textContent=p.name;$("company").textContent=p.company;
+  loadPhoto(p);
+  addRow("Phone",p.phone,p.phone&&"tel:"+p.phone);
+  addRow("Email",p.email,p.email&&"mailto:"+p.email);
+  addRow("Office",p.office);
+  addRow("Website",p.website,url(p.website));
+  addRow("LinkedIn",p.linkedin,url(p.linkedin));
+  addRow(p.extra_label||"Link",p.extra_link,url(p.extra_link));
+  $("save").hidden=false;$("save").onclick=()=>saveContact(p);
+}).catch(()=>{$("name").textContent="Couldn’t load the card";$("company").textContent="Check that people.csv is uploaded, then refresh."});
+</script>
+</body>
+</html>
